@@ -11,7 +11,7 @@ export const firebaseConfig = {
   appId: "1:973355224100:web:cddb82a4f4800c53ca1cb1"
 };
 
-export const OWNER_EMAIL = "davidsch@simnet.is";
+export const OWNER_EMAIL = "davidscheving@gmail.com";
 
 // Öll gögn kerfisins fara undir kosning/<MEETING> í Firestore.
 export const ROOT = "kosning";
