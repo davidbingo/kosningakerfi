@@ -1,0 +1,90 @@
+rules_version = '2';
+
+// Reglur fyrir sérstakt Firebase-verkefni kosningakerfisins.
+// Límdu alla skrána inn í Firestore Database › Rules og smelltu á Publish.
+// Eigandi: davidsch@simnet.is.
+// Allt annað í gagnagrunninum er lokað.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /kosning/{meet} {
+      // Settu þitt netfang hér, með lágstöfum (sama og OWNER_EMAIL í js/config.js).
+      function isOwner() {
+        return request.auth != null
+          && request.auth.token.get('email', '').lower() == 'davidsch@simnet.is'
+          && request.auth.token.get('email_verified', false) == true;
+      }
+      function signedIn() { return request.auth != null; }
+      function email() { return request.auth.token.get('email', '').lower(); }
+      function userDoc() { return /databases/$(database)/documents/kosning/$(meet)/users/$(email()); }
+      function role() {
+        return (signedIn() && email() != '' && exists(userDoc()) && get(userDoc()).data.active == true)
+          ? get(userDoc()).data.role : '';
+      }
+      function isAdmin() { return isOwner() || role() == 'admin'; }
+      function isStaff() { return isAdmin() || role() == 'starf'; }
+      function isChair() { return isAdmin() || role() == 'fstj'; }
+      function isCrew()  { return isAdmin() || role() in ['starf', 'fstj']; }
+      function acc(id)  { return get(/databases/$(database)/documents/kosning/$(meet)/access/$(id)).data; }
+      function item(id) { return get(/databases/$(database)/documents/kosning/$(meet)/items/$(id)).data; }
+      // Fundargestur má aðeins kjósa fyrir hluthafa á eigin aðgangi, í opnu máli.
+      function guestVote(d, id) {
+        return signedIn()
+          && id == d.item + '_' + d.kt
+          && d.src == 'app'
+          && request.auth.uid in acc(d.acc).get('uids', [])
+          && d.kt in acc(d.acc).repKts
+          && item(d.item).st == 'open';
+      }
+
+      // Stillingar fundar (nafn, útlit, hvað er á skjá). Engin persónugögn.
+      allow read: if signedIn();
+      allow write: if isAdmin();
+      allow update: if isChair() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['screen']);
+
+      match /users/{id} {
+        allow read: if isAdmin() || (signedIn() && id == email());
+        allow write: if isAdmin();
+      }
+      match /regs/{id} {
+        allow read: if isStaff();
+        allow write: if isAdmin();
+      }
+      match /items/{id} {
+        allow read: if signedIn();
+        allow write: if isAdmin();
+      }
+      match /access/{id} {
+        allow list: if isCrew();
+        // Fundargestur finnur aðeins eigin aðgang með réttri kennitölu og kóða (id er tætigildi).
+        allow get: if signedIn();
+        allow create, delete: if isStaff();
+        allow update: if isStaff() || (signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['present', 'mode', 'at', 'uids'])
+          && request.resource.data.get('uids', []).toSet().difference(resource.data.get('uids', []).toSet()).hasOnly([request.auth.uid]));
+      }
+      // Hver hefur kosið (án vals): starfsmenn og fundarstjóri sjá framvindu.
+      match /ballots/{id} {
+        allow read: if isCrew();
+        allow create, update: if isAdmin() || guestVote(request.resource.data, id);
+        allow delete: if isAdmin();
+      }
+      // Hvernig var kosið: aðeins admin, og fundargestur sitt eigið atkvæði.
+      match /votes/{id} {
+        allow get: if isAdmin() || (signedIn() && (resource == null || request.auth.uid in acc(resource.data.acc).get('uids', [])));
+        allow list: if isAdmin();
+        allow create, update: if isAdmin() || guestVote(request.resource.data, id);
+        allow delete: if isAdmin();
+      }
+      match /arch/{id} {
+        allow read, write: if isAdmin();
+      }
+      match /log/{id} {
+        allow read: if isAdmin();
+        allow create: if isCrew();
+      }
+    }
+
+  }
+}
