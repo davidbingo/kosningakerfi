@@ -1,5 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInAnonymously, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signInAnonymously, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, collection, onSnapshot, setDoc, deleteDoc, getDoc, updateDoc, arrayUnion, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig, OWNER_EMAIL, ROOT, MEETING } from './config.js';
 
@@ -172,7 +172,7 @@ function staffLogin(v) {
   if (user && !user.isAnonymous && !ROLE) return roles(v) + '<main class="wrap"><div class="card"><h2>Enginn aðgangur</h2><p class="mute">' + esc(user.email) + ' er ekki skráð sem notandi. Biddu admin um að bæta þér við undir Notendur og hlutverk.</p><button class="btn" data-a="signout">Skrá út</button></div></main>';
   if (ROLE) { const r = effRole(); return roles(v) + '<main class="wrap"><div class="card"><h2>Enginn aðgangur</h2><p class="mute">Hlutverkið ' + esc(RL[r]) + ' hefur ekki aðgang að þessum hluta.</p><a class="btn p" href="#' + ACC[r][0] + '">Opna ' + esc(ROLES.find(x => x[0] === ACC[r][0])?.[1] || 'Skjár') + '</a></div></main>' }
   const waiting = (() => { try { return localStorage.getItem('hf_mail') } catch (e) { return '' } })();
-  return roles(v) + '<main class="wrap" style="max-width:520px"><form class="card" data-f="mail" style="display:grid;gap:12px"><h2>Innskráning starfsmanna</h2><p class="mute sm" style="margin:0">Admin, starfsmenn fundar og fundarstjóri fá sendan innskráningarhlekk í tölvupósti.</p><label>Netfang<input name="email" type="email" autocomplete="email" required value="' + esc(waiting || '') + '"></label><button class="btn p">Senda innskráningarhlekk</button>' + (waiting ? '<p class="note">Hlekkur var sendur á ' + esc(waiting) + '. Opnaðu hann í þessum vafra.</p>' : '') + '</form></main>'
+  return roles(v) + '<main class="wrap" style="max-width:520px"><form class="card" data-f="mail" style="display:grid;gap:12px"><h2>Innskráning starfsmanna</h2><p class="mute sm" style="margin:0">Admin, starfsmenn fundar og fundarstjóri skrá sig inn með lykilorði, eða fá sendan innskráningarhlekk í tölvupósti.</p><label>Netfang<input name="email" type="email" autocomplete="email" required value="' + esc(waiting || '') + '"></label><label>Lykilorð<input name="pw" type="password" autocomplete="current-password"></label><button class="btn p" name="how" value="pw">Skrá inn</button><div class="or">eða</div><button class="btn" name="how" value="link" formnovalidate>Senda innskráningarhlekk í tölvupósti</button>' + (waiting ? '<p class="note">Hlekkur var sendur á ' + esc(waiting) + '. Opnaðu hann í þessum vafra.</p>' : '') + '</form></main>'
 }
 function render() {
   brand(); const v = view(), app = $('#app');
@@ -422,7 +422,8 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('submit', async e => {
   const f = e.target; e.preventDefault(); const k = f.dataset.f, d = Object.fromEntries(new FormData(f));
-  if (k === 'mail') { const em = String(d.email || '').trim().toLowerCase(); try { await sendSignInLinkToEmail(auth, em, { url: location.origin + location.pathname + '#admin', handleCodeInApp: true }); try { localStorage.setItem('hf_mail', em) } catch (x) { } toast('Innskráningarhlekkur sendur á ' + em); render() } catch (x) { toast('Gat ekki sent hlekk: ' + (x.code || x.message)) } return }
+  if (k === 'mail' && e.submitter?.value !== 'link') { const em = String(d.email || '').trim().toLowerCase(); if (!d.pw) { toast('Sláðu inn lykilorð, eða veldu innskráningarhlekk'); return } try { await signInWithEmailAndPassword(auth, em, d.pw); location.hash = 'admin' } catch (x) { toast(['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(x.code) ? 'Rangt netfang eða lykilorð' : 'Innskráning mistókst: ' + (x.code || x.message)) } return }
+  if (k === 'mail') { const em = String(d.email || '').trim().toLowerCase(); if (!em) { toast('Sláðu inn netfang'); return } try { await sendSignInLinkToEmail(auth, em, { url: location.origin + location.pathname + '#admin', handleCodeInApp: true }); try { localStorage.setItem('hf_mail', em) } catch (x) { } toast('Innskráningarhlekkur sendur á ' + em); render() } catch (x) { toast('Gat ekki sent hlekk: ' + (x.code || x.message)) } return }
   if (k === 'user') {
     const em = String(d.email || '').trim().toLowerCase(); const kt = nk(d.kt); if (!em && !kt) { toast('Skráðu netfang eða kennitölu'); return } if (d.login === 'sso' && !em) { toast('Innskráning með netfangi þarf netfang'); return } if (d.login === 'eid' && kt.length !== 10) { toast('Rafræn skilríki þurfa 10 stafa kennitölu'); return }
     const id = em || ('kt_' + kt); if (S.users[id]) { toast('Notandinn er þegar skráður'); return }
