@@ -78,6 +78,9 @@ main.wrap{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 64px;display
 .pill{display:inline-flex;gap:8px;align-items:center;background:var(--soft);border-radius:99px;padding:4px 6px 4px 12px;font-size:14px;margin:4px 4px 0 0}
 .pill button{border:0;background:var(--card);border-radius:99px;width:26px;height:26px;cursor:pointer}
 .swatch{width:56px;padding:4px;height:44px}
+.cands{display:grid;gap:8px}.cand{display:flex;gap:8px;align-items:center}.cand button{flex:1;text-align:left;min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:600;font-size:16px;padding:0 14px;cursor:pointer;color:inherit}.cand.on button{background:var(--act);border-color:var(--act);color:#fff}.cand .pc{display:flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap}.cand .pc input{width:80px}
+.bar.cb{grid-template-columns:minmax(0,16em) minmax(0,1fr) auto}.scr .bar.cb{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) clamp(120px,14vw,240px)}
+.scr .chip.ok{background:#fff;color:var(--brand)}.tl .mk{width:6em}.tl tr.here td{background:color-mix(in srgb,var(--ok) 9%,transparent)}.tl tr.sep td{background:var(--soft);padding-top:14px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg label{padding:10px 14px;cursor:pointer;font-weight:600;font-size:15px;display:flex;gap:6px;align-items:center}.seg label:has(input:checked){background:var(--act);color:#fff}.seg input{position:absolute;opacity:0;pointer-events:none}
 .qr{background:#fff;padding:14px;border-radius:14px;width:min(100%,260px)}.qr svg{display:block;width:100%;height:auto}
 </style>
